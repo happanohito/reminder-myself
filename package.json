@@ -6,6 +6,7 @@
   "engines": { "node": ">=22.13.0" },
   "scripts": {
     "start": "node --env-file-if-exists=.env src/bot.js",
+    "dev": "node --watch --watch-preserve-output --env-file-if-exists=.env src/bot.js",
     "test": "node --test"
   },
   "dependencies": { "discord.js": "14.26.4" }

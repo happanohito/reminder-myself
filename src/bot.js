@@ -28,13 +28,20 @@ const client = new Client({
   rest: { timeout: 10_000 },
 });
 const stop = new AbortController();
+const CLEANUP_INTERVAL = 60 * 60 * 1000;
 let readyAt;
 let poller;
+let nextCleanupAt = 0;
 
 async function poll() {
   while (!stop.signal.aborted) {
     try {
       if (client.isReady()) {
+        const now = Date.now();
+        if (now >= nextCleanupAt) {
+          store.prune(now);
+          nextCleanupAt = now + CLEANUP_INTERVAL;
+        }
         while (!stop.signal.aborted) {
           const now = Date.now();
           const reminder = store.claim(now);

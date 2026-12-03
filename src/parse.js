@@ -1,14 +1,18 @@
 const JST_OFFSET = 9 * 60 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
+const DURATION_UNIT_MS = { s: 1_000, 秒: 1_000, m: 60_000, 分: 60_000, 時間: 3_600_000 };
 export const MAX_REMINDER_LENGTH = 100;
+export const DEFAULT_REMINDER_BODY = '時間になりました。';
 const INPUT_GUIDE = [
   '**送り直し方**',
-  '時刻か日付を先に書き、空白を入れて用件を続けてください。',
+  '時刻か日付を先に書き、用件を書く場合は空白を入れて続けてください。',
+  '- 何秒後なら `10`、`10s`、`10秒後 動作確認`',
   '- 何分後・何時間後なら `10分後 カップ麺` や `2時間後 買い物`',
   '- 時刻を指定するなら `21:00 ゴミ出し`',
   '- 日付を指定するなら `明日 ゴミ出し` や `12/10 支払い`（午前9時に通知）',
   '- 年も指定するなら `YYYY/MM/DD 用件` の形で、月と日まで書いてください。',
-  '`分後` と `時間後` の直後は、空白なしでも送れます。',
+  '`秒後`・`分後`・`時間後` の直後は、空白なしでも送れます。',
+  `日時だけ送ると「${DEFAULT_REMINDER_BODY}」と通知します。`,
 ].join('\n');
 const KANJI_DIGITS = '〇一二三四五六七八九';
 const DAYS_AHEAD = new Map([
@@ -64,9 +68,10 @@ export function parseReminder(input, sentAt) {
 
   const trimmed = input.trim();
   const [token] = trimmed.split(/\s+/u, 1);
-  const shortDuration = /^(?<shortMinutes>[0-9]+)m$/u.exec(token);
-  const japaneseDuration = /^(?<amount>[0-9]+|[〇零一二三四五六七八九十百千]+)(?<unit>時間|分)後/u.exec(trimmed);
-  const duration = shortDuration ?? japaneseDuration;
+  const shortDuration = /^(?<amount>[0-9]+)(?<unit>m|s|秒)$/u.exec(token);
+  const japaneseDuration = /^(?<amount>[0-9]+|[〇零一二三四五六七八九十百千]+)(?<unit>時間|分|秒)後/u.exec(trimmed);
+  const bareSeconds = /^(?<amount>-?[0-9]+)$/u.exec(trimmed);
+  const duration = shortDuration ?? japaneseDuration ?? bareSeconds;
   const clock = /^([0-9]+):([0-9]+)$/u.exec(token);
   const calendar = /^(?:([0-9]{4})\/)?([0-9]+)\/([0-9]+)$/u.exec(token);
   const daysAhead = DAYS_AHEAD.get(token);
@@ -77,11 +82,11 @@ export function parseReminder(input, sentAt) {
   let dueAt;
 
   if (duration) {
-    const { shortMinutes, amount, unit } = duration.groups;
-    const minutes = parseAmount(shortMinutes ?? amount) * (unit === '時間' ? 60 : 1);
-    dueAt = sentAt + minutes * 60_000;
-    if (!Number.isSafeInteger(minutes) || minutes < 1 || dueAt + JST_OFFSET >= Date.UTC(10_000, 0, 1)) {
-      return { error: '分数や時間数は指定できる範囲の正の整数で入力してください。' };
+    const { amount, unit = '秒' } = duration.groups;
+    const count = parseAmount(amount);
+    dueAt = sentAt + count * DURATION_UNIT_MS[unit];
+    if (!Number.isSafeInteger(count) || count < 1 || dueAt + JST_OFFSET >= Date.UTC(10_000, 0, 1)) {
+      return { error: '秒数・分数・時間数は、指定できる範囲の正の整数で入力してください。' };
     }
   } else if (clock) {
     const [, hour, minute] = clock;
@@ -111,8 +116,7 @@ export function parseReminder(input, sentAt) {
   }
 
   const timeLength = duration ? duration[0].length : token.length;
-  const body = trimmed.slice(timeLength).trim();
-  if (!body) return { error: '時刻の後に空白を入れて用件を書いてください。' };
+  const body = trimmed.slice(timeLength).trim() || DEFAULT_REMINDER_BODY;
   if (body.length > MAX_REMINDER_LENGTH) return { error: `用件を${MAX_REMINDER_LENGTH}文字以内にしてください。` };
   return { dueAt, body };
 }

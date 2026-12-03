@@ -3,7 +3,7 @@ import { formatInputError, formatJst, MAX_REMINDER_LENGTH, parseJstDateTime, par
 
 const NO_MENTIONS = { parse: [], replied_user: false };
 const CONTINUED_TIME = /^(?:正午|(?:朝|夜|昼|午前|午後|夕方|深夜)\s*[0-9０-９一二三四五六七八九十]|[0-9０-９一二三四五六七八九十]+\s*(?:[:：]|時(?:に|[0-9０-９]|半|\s)))/u;
-const DURATION_WITH_PARTICLE = /^[0-9一二三四五六七八九十百千]+(?:分後|時間後)に/u;
+const DURATION_WITH_PARTICLE = /^[0-9一二三四五六七八九十百千]+(?:秒後|分後|時間後)に/u;
 
 function registrationMessage(id, { dueAt, body }) {
   return {

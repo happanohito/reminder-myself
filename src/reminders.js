@@ -47,7 +47,7 @@ export async function registerMessage(store, client, message, infer) {
     if (!store.claimGeminiRequest(id)) return 'このメッセージはGeminiで処理済みです';
     parsed = await infer(content, sentAt).catch(error => {
       console.error('Geminiの応答を取得できませんでした。', error.name);
-      return { error: 'Geminiが応答しませんでした。定型入力で再送してください。' };
+      return { error: 'Geminiが応答しませんでした。' };
     });
     if (!parsed) return 'Geminiが通知依頼として認識しませんでした';
   }
@@ -55,7 +55,7 @@ export async function registerMessage(store, client, message, infer) {
   if (parsed.error) {
     reply.content = formatInputError(parsed.error);
   } else if (useGemini && parsed.dueAt <= Date.now()) {
-    reply.content = '通知時刻を過ぎました。未来の日時を指定してください。';
+    reply.content = formatInputError('通知時刻を過ぎました。未来の日時を指定してください。');
   } else {
     if (!store.add({ id, userId: author.id, channelId, ...parsed })) return 'すでに登録済みです';
     Object.assign(reply, registrationMessage(id, parsed));

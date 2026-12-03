@@ -240,3 +240,28 @@ test('Geminiの利用上限と不正な日時を扱う', async () => {
   }] } }] }));
   assert.match((await invalid('ゴミ出しは明日', sentAt)).error, /確定できません/u);
 });
+
+test('Geminiの利用上限と定型入力エラーのDMに書き直し方を載せる', async () => {
+  const store = openReminders(':memory:');
+  try {
+    const replies = [];
+    const client = { rest: { post: async (route, { body }) => replies.push(body.content) } };
+    const infer = createGeminiParser('test-key', async () => new Response(null, { status: 429 }));
+    const message = {
+      id: '100', author: { id: '200' }, channel_id: '300', channel_type: ChannelType.DM,
+      timestamp: new Date(sentAt).toISOString(), content: 'ゴミ出しは明日',
+    };
+    await registerMessage(store, client, message, infer);
+    await registerMessage(store, client, { ...message, id: '101', content: '25:00 ゴミ出し' }, infer);
+    assert.match(replies[0], /^Geminiの利用上限/u);
+    assert.match(replies[1], /24時間表記/u);
+    for (const reply of replies) {
+      assert.match(reply, /時刻か日付を先に書き、空白を入れて用件/u);
+      assert.match(reply, /`10分後 カップ麺`/u);
+      assert.match(reply, /`21:00 ゴミ出し`/u);
+      assert.match(reply, /`明日 ゴミ出し`/u);
+    }
+  } finally {
+    store.close();
+  }
+});

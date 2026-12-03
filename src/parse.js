@@ -1,6 +1,13 @@
 const JST_OFFSET = 9 * 60 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
-const EXAMPLES = '入力例：`30m カップ麺`、`十二分後 カップ麺`、`24時間後 ゴミ出し`、`21:00 ゴミ出し`、`明日 ゴミ出し`、`12/10 支払い`、`2026/12/31 支払い`';
+const INPUT_GUIDE = [
+  '**送り直し方**',
+  '時刻か日付を先に書き、空白を入れて用件を続けてください。',
+  '- 何分後・何時間後なら `10分後 カップ麺` や `2時間後 買い物`',
+  '- 時刻を指定するなら `21:00 ゴミ出し`',
+  '- 日付を指定するなら `明日 ゴミ出し` や `12/10 支払い`（午前9時に通知）',
+  '`分後` と `時間後` の直後は、空白なしでも送れます。',
+].join('\n');
 const KANJI_DIGITS = '〇一二三四五六七八九';
 const DAYS_AHEAD = new Map([
   ['明日', 1],
@@ -109,5 +116,5 @@ export function parseReminder(input, sentAt) {
 }
 
 export function formatInputError(error) {
-  return `${error}\n${EXAMPLES}`;
+  return `${error}\n\n${INPUT_GUIDE}`;
 }

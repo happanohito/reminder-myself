@@ -40,8 +40,8 @@ export function createGeminiParser(apiKey, request = fetch) {
     });
     if (!response.ok) {
       return { error: response.status === 429
-        ? 'Geminiの利用上限に達しました。定型入力は引き続き使えます。'
-        : 'Geminiに接続できませんでした。定型入力で再送してください。' };
+        ? 'Geminiの利用上限に達しました。'
+        : 'Geminiに接続できませんでした。' };
     }
 
     const data = await response.json();
@@ -55,7 +55,7 @@ export function createGeminiParser(apiKey, request = fetch) {
     if (result.status !== 'ok' || !body || body.length > 1_800 || !Number.isFinite(dueAt)
         || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+09:00$/u.test(dateText)
         || dueAt <= sentAt || formatJst(dueAt) !== dateText.replace('T', ' ').replace('+09:00', ' JST')) {
-      return { error: '通知の日時と用件を確定できませんでした。日時を具体的に書いてください。' };
+      return { error: '通知の日時と用件を確定できませんでした。' };
     }
     return { dueAt, body };
   };

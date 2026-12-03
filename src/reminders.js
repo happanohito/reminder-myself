@@ -1,12 +1,9 @@
 import { ButtonStyle, ChannelType, ComponentType, Routes, TextInputStyle } from 'discord.js';
-import { formatInputError, formatJst, parseJstDateTime, parseReminder } from './parse.js';
+import { formatInputError, formatJst, MAX_REMINDER_LENGTH, parseJstDateTime, parseReminder } from './parse.js';
 
 const NO_MENTIONS = { parse: [], replied_user: false };
-const ACTION_HINT = /(?:教えて|リマインド|通知して|知らせて|忘れないよう)/u;
-const TIME_HINT = /(?:今日|明日|明後日|明々後日|明明後日|来週|来月|来年|今夜|今朝|今晩|今週|週末|曜日|正午|深夜|夕方|午前|午後|分後|時間後|日後|半後|[0-9０-９一二三四五六七八九十]+\s*(?:[:：月日時]|m\b)|[0-9０-９]+\/[0-9０-９]+)/iu;
 const CONTINUED_TIME = /^(?:正午|(?:朝|夜|昼|午前|午後|夕方|深夜)\s*[0-9０-９一二三四五六七八九十]|[0-9０-９一二三四五六七八九十]+\s*(?:[:：]|時(?:に|[0-9０-９]|半|\s)))/u;
 const DURATION_WITH_PARTICLE = /^[0-9一二三四五六七八九十百千]+(?:分後|時間後)に/u;
-const MAX_BODY_LENGTH = 1_800;
 
 function registrationMessage(id, { dueAt, body }) {
   return {
@@ -24,16 +21,13 @@ function registrationMessage(id, { dueAt, body }) {
 export async function registerMessage(store, client, message, infer) {
   if (message.guild_id || message.author.bot) return '対象外のメッセージ';
 
-  const { content } = message;
+  const content = message.content?.trim();
   if (!content) return '本文がありません';
   const sentAt = Date.parse(message.timestamp);
   let parsed = parseReminder(content, sentAt);
   const useGemini = Boolean(infer && Number.isFinite(sentAt) && !parsed?.error && (
-    parsed
-      ? CONTINUED_TIME.test(parsed.body) || DURATION_WITH_PARTICLE.test(content.trim())
-      : TIME_HINT.test(content) || ACTION_HINT.test(content)
+    !parsed || CONTINUED_TIME.test(parsed.body) || DURATION_WITH_PARTICLE.test(content)
   ));
-  if (!parsed && !useGemini) return '入力書式に一致しませんでした';
   const { id, channel_id: channelId, author } = message;
   // Discord can omit channel_type on an uncached DM.
   const channelType = message.channel_type ?? (await client.channels.fetch(channelId))?.type;
@@ -43,16 +37,19 @@ export async function registerMessage(store, client, message, infer) {
     allowed_mentions: NO_MENTIONS,
     message_reference: { message_id: id, fail_if_not_exists: false },
   };
-  if (useGemini) {
+  if ((!parsed || useGemini) && content.length > MAX_REMINDER_LENGTH) {
+    parsed = { error: `メッセージが長すぎます。${MAX_REMINDER_LENGTH}文字以内で書き直してください。` };
+  } else if (useGemini) {
     if (!store.claimGeminiRequest(id)) return 'このメッセージはGeminiで処理済みです';
     parsed = await infer(content, sentAt).catch(error => {
       console.error('Geminiの応答を取得できませんでした。', error.name);
       return { error: 'Geminiが応答しませんでした。' };
     });
-    if (!parsed) return 'Geminiが通知依頼として認識しませんでした';
   }
 
-  if (parsed.error) {
+  if (!parsed) {
+    reply.content = formatInputError('メッセージから通知の日時と用件を読み取れませんでした。');
+  } else if (parsed.error) {
     reply.content = formatInputError(parsed.error);
   } else if (useGemini && parsed.dueAt <= Date.now()) {
     reply.content = formatInputError('通知時刻を過ぎました。未来の日時を指定してください。');
@@ -119,12 +116,13 @@ function editModal(id, { dueAt, body }) {
       {
         type: ComponentType.Label,
         label: '用件',
+        description: `${MAX_REMINDER_LENGTH}文字以内`,
         component: {
           type: ComponentType.TextInput,
           style: TextInputStyle.Paragraph,
           custom_id: 'body',
           value: body,
-          max_length: MAX_BODY_LENGTH,
+          max_length: Math.max(MAX_REMINDER_LENGTH, body.length),
           required: true,
         },
       },
@@ -138,8 +136,8 @@ async function saveEdit(store, interaction, now) {
   const [, id] = match;
   const dueAt = parseJstDateTime(interaction.fields.getTextInputValue('dueAt'));
   const body = interaction.fields.getTextInputValue('body').trim();
-  if (dueAt === null || dueAt <= now || !body || body.length > MAX_BODY_LENGTH) {
-    await interaction.reply('未来の日時を `YYYY-MM-DD HH:mm` で指定し、用件を1,800文字以内で入力してください。');
+  if (dueAt === null || dueAt <= now || !body || body.length > MAX_REMINDER_LENGTH) {
+    await interaction.reply(`未来の日時を \`YYYY-MM-DD HH:mm\` で指定し、用件を${MAX_REMINDER_LENGTH}文字以内で入力してください。`);
     return;
   }
   if (!store.edit(id, interaction.user.id, interaction.channelId, now, { dueAt, body })) {

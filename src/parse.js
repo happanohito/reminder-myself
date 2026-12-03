@@ -1,11 +1,13 @@
 const JST_OFFSET = 9 * 60 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
+export const MAX_REMINDER_LENGTH = 100;
 const INPUT_GUIDE = [
   '**送り直し方**',
   '時刻か日付を先に書き、空白を入れて用件を続けてください。',
   '- 何分後・何時間後なら `10分後 カップ麺` や `2時間後 買い物`',
   '- 時刻を指定するなら `21:00 ゴミ出し`',
   '- 日付を指定するなら `明日 ゴミ出し` や `12/10 支払い`（午前9時に通知）',
+  '- 年も指定するなら `YYYY/MM/DD 用件` の形で、月と日まで書いてください。',
   '`分後` と `時間後` の直後は、空白なしでも送れます。',
 ].join('\n');
 const KANJI_DIGITS = '〇一二三四五六七八九';
@@ -111,7 +113,7 @@ export function parseReminder(input, sentAt) {
   const timeLength = duration ? duration[0].length : token.length;
   const body = trimmed.slice(timeLength).trim();
   if (!body) return { error: '時刻の後に空白を入れて用件を書いてください。' };
-  if (body.length > 1_800) return { error: '用件を1,800文字以内にしてください。' };
+  if (body.length > MAX_REMINDER_LENGTH) return { error: `用件を${MAX_REMINDER_LENGTH}文字以内にしてください。` };
   return { dueAt, body };
 }
 

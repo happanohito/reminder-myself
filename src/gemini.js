@@ -1,4 +1,4 @@
-import { formatJst } from './parse.js';
+import { formatJst, MAX_REMINDER_LENGTH } from './parse.js';
 
 const URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent';
 const INSTRUCTIONS = [
@@ -6,9 +6,10 @@ const INSTRUCTIONS = [
   '語順や空白の有無に関係なく、通知の日時と用件を抽出する。単なる会話は ignore を返す。',
   '基準は入力データの sentAt の日本時間（Asia/Tokyo）。相対時間は送信時刻から計算し、日付だけなら09:00とする。',
   '時刻だけなら次に来る時刻。月日だけなら次に来るその日。年指定の日付は指定年を優先する。',
+  '年だけの指定に月や日を補わない。「2026 確認」「2026確認」はどちらも clarify を返す。',
   '通知の意図があり、時刻が曖昧、過去、存在しない、または用件が欠ける場合は clarify を返す。',
   '時計の時が24以上または分が60以上の場合、繰り返し、複数の予約は clarify を返す。相対時間にはこの時計の制限を適用しない。',
-  'ok の場合は dueAtJst を YYYY-MM-DDTHH:mm:ss+09:00 で返し、body には通知する用件だけを書く。',
+  `ok の場合は dueAtJst を YYYY-MM-DDTHH:mm:ss+09:00 で返し、body には通知する用件だけを${MAX_REMINDER_LENGTH}文字以内で書く。`,
   'clarify または ignore の場合、dueAtJst と body は空文字にする。',
 ].join('\n');
 const SCHEMA = {
@@ -52,7 +53,7 @@ export function createGeminiParser(apiKey, request = fetch) {
     const dateText = typeof result.dueAtJst === 'string' ? result.dueAtJst : '';
     const dueAt = Date.parse(dateText);
     const body = typeof result.body === 'string' ? result.body.trim() : '';
-    if (result.status !== 'ok' || !body || body.length > 1_800 || !Number.isFinite(dueAt)
+    if (result.status !== 'ok' || !body || body.length > MAX_REMINDER_LENGTH || !Number.isFinite(dueAt)
         || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+09:00$/u.test(dateText)
         || dueAt <= sentAt || formatJst(dueAt) !== dateText.replace('T', ' ').replace('+09:00', ' JST')) {
       return { error: '通知の日時と用件を確定できませんでした。' };

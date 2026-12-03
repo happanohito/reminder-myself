@@ -58,6 +58,8 @@ test('時刻と日付のエラーを区別し、会話には反応しない', ()
   assert.match(parseReminder('30m', sentAt).error, /用件/);
   assert.equal(parseReminder('おはよう', sentAt), null);
   assert.equal(parseReminder('12months later', sentAt), null);
+  assert.equal(parseReminder(`30m ${'あ'.repeat(100)}`, sentAt).body.length, 100);
+  assert.match(parseReminder(`30m ${'あ'.repeat(101)}`, sentAt).error, /100文字以内/u);
 });
 
 test('登録を重複させず、再起動後も取り消しと期限超過の送信ができる', async t => {
@@ -169,7 +171,6 @@ test('Geminiの自由文を即登録し、本人が日時と用件を編集で�
       id: '100', author: { id: '200' }, channel_id: '300', channel_type: ChannelType.DM,
       timestamp: new Date(now).toISOString(), content: 'ゴミ出しは明日の夜9時に教えて',
     };
-    await registerMessage(store, client, { ...message, content: 'こんにちは' }, infer);
     await registerMessage(store, client, { ...message, channel_type: ChannelType.GroupDM }, infer);
     await registerMessage(store, client, { ...message, id: '101', content: '24時間後 使い方を教えて' }, infer);
     assert.equal(calls.length, 0);
@@ -203,6 +204,12 @@ test('Geminiの自由文を即登録し、本人が日時と用件を編集で�
     await handleReminderInteraction(store, button, now);
     assert.equal(modals[0].custom_id, 'save-edit:100');
     assert.equal(modals[0].components[1].component.value, 'ゴミ出し');
+    assert.equal(modals[0].components[1].component.max_length, 100);
+
+    const legacyBody = 'あ'.repeat(101);
+    store.add({ id: '102', userId: '200', channelId: '300', dueAt: now + 86_400_000, body: legacyBody });
+    await handleReminderInteraction(store, { ...button, customId: 'edit:102' }, now);
+    assert.equal(modals[1].components[1].component.value, legacyBody);
 
     const updatedAt = now + 7_200_000;
     const newDate = formatJst(updatedAt).replace(' JST', '');
@@ -219,6 +226,10 @@ test('Geminiの自由文を即登録し、本人が日時と用件を編集で�
     await handleReminderInteraction(store, {
       ...submission, fields: { getTextInputValue: name => name === 'dueAt' ? '2028-02-30 09:00' : '用件' },
     }, now);
+    await handleReminderInteraction(store, {
+      ...submission, fields: { getTextInputValue: name => name === 'dueAt' ? newDate : legacyBody },
+    }, now);
+    assert.match(replies.at(-1), /100文字以内/u);
     assert.equal(edits.length, 0);
     await handleReminderInteraction(store, submission, now);
     assert.equal(edits.length, 1);
@@ -261,6 +272,43 @@ test('Geminiの利用上限と定型入力エラーのDMに書き直し方を載
       assert.match(reply, /`21:00 ゴミ出し`/u);
       assert.match(reply, /`明日 ゴミ出し`/u);
     }
+  } finally {
+    store.close();
+  }
+});
+
+test('定型外のDMをGeminiに渡し、読み取れない場合に例を返信する', async () => {
+  const store = openReminders(':memory:');
+  try {
+    const sentToGemini = [];
+    const replies = [];
+    const infer = createGeminiParser('test-key', async (url, options) => {
+      const body = JSON.parse(options.body);
+      sentToGemini.push(JSON.parse(body.contents[0].parts[0].text).content);
+      return Response.json({ candidates: [{ content: { parts: [{
+        text: JSON.stringify({ status: 'ignore', dueAtJst: '', body: '' }),
+      }] } }] });
+    });
+    const client = { rest: { post: async (route, { body }) => replies.push(body) } };
+    const message = {
+      id: '100', author: { id: '200' }, channel_id: '300', channel_type: ChannelType.DM,
+      timestamp: new Date(sentAt).toISOString(), content: '2026 確認',
+    };
+
+    await registerMessage(store, client, message, infer);
+    await registerMessage(store, client, { ...message, id: '101', content: 'こんにちは' }, infer);
+    await registerMessage(store, client, { ...message, id: '102', content: 'あ'.repeat(101) }, infer);
+    await registerMessage(store, client, { ...message, id: '103', content: '　 ' }, infer);
+    await registerMessage(store, client, { ...message, id: '104', content: 'あ'.repeat(100) }, infer);
+    await registerMessage(store, client, { ...message, id: '105', content: '2026確認' }, infer);
+    assert.deepEqual(sentToGemini, ['2026 確認', 'こんにちは', 'あ'.repeat(100), '2026確認']);
+    assert.equal(replies.length, 5);
+    assert.match(replies[0].content, /日時と用件を読み取れませんでした/u);
+    assert.match(replies[0].content, /`YYYY\/MM\/DD 用件`/u);
+    assert.match(replies[1].content, /`10分後 カップ麺`/u);
+    assert.match(replies[2].content, /100文字以内/u);
+    assert.match(replies[4].content, /`YYYY\/MM\/DD 用件`/u);
+    assert.equal(store.claim(sentAt + 86_400_000), undefined);
   } finally {
     store.close();
   }

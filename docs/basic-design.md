@@ -20,4 +20,4 @@ DMの受信を確認するときは `REMINDER_DEBUG=1 npm start` で起動する
 
 Google AI Studioで無料枠のプロジェクトからAPIキーを作り、既存の `.env` に `GEMINI_API_KEY=発行したキー` を追加してBotを再起動する。既定モデルの Gemini 3.1 Flash-Lite はテキスト処理に無料枠がある。プロジェクトに適用される上限はAI Studioで確認できる。[APIキーの作成](https://aistudio.google.com/api-keys) · [料金](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite) · [プロジェクトの利用上限](https://aistudio.google.com/rate-limit)
 
-有効化すると、時刻や通知を示す語句のある自由文とその送信日時がGoogleに送られる。無料枠の入力と出力はGoogleのサービス改善に利用される場合がある。機密情報や個人情報を含む用件には定型書式を使い、Botに直接「時刻＋用件」と送る際は通知依頼の文言を省く。[Gemini APIの利用規約](https://ai.google.dev/gemini-api/terms)
+有効化すると、定型書式で処理できない100文字以内のDM本文とその送信日時がGoogleに送られる。無料枠の入力と出力はGoogleのサービス改善に利用される場合がある。機密情報や個人情報を含む用件には定型書式を使う。[Gemini APIの利用規約](https://ai.google.dev/gemini-api/terms)

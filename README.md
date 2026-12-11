@@ -50,7 +50,7 @@ systemdが動くCompute Engine VMで、Botを実行するユーザーから起�
 
 起動したBotはSSHやコンソールを閉じても稼働します。Botの異常終了やシークレット取得の失敗時はsystemdが15秒後に再試行します。明示的に停止するには `stop` を使います。インスタンスを再起動した場合は `start` を実行してください。[systemd-runのドキュメント](https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html)
 
-起動のたびに `argus-discord-token` と `argus-prod-app-key` の `latest` を取得し、`DISCORD_TOKEN` と `GEMINI_API_KEY` としてBotに渡します。同名の `.env` 設定より優先されます。最新版に切り替えるには `stop` の後に `start` を実行します。
+起動のたびに `argus-discord-token` と `argus-prod-gemini-api-key` の `latest` を取得し、`DISCORD_TOKEN` と `GEMINI_API_KEY` としてBotに渡します。同名の `.env` 設定より優先されます。最新版に切り替えるには `stop` の後に `start` を実行します。
 
 `gcloud` は取得のたびに一時設定を使い、VMのサービスアカウントで認証します。一時設定は取得後に削除されます。
 

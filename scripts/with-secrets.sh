@@ -46,7 +46,7 @@ case "${1:-}" in
     sdk_config=$(mktemp -d)
     trap 'rm -rf -- "$sdk_config"' 0
     DISCORD_TOKEN=$(read_secret argus-discord-token)
-    GEMINI_API_KEY=$(read_secret argus-prod-app-key)
+    GEMINI_API_KEY=$(read_secret argus-prod-gemini-api-key)
     rm -rf -- "$sdk_config"
     trap - 0
     export DISCORD_TOKEN GEMINI_API_KEY

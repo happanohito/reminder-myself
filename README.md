@@ -33,4 +33,23 @@ test -f .env || cp .env.example .env
 
 開発中は `npm run dev` で起動すると、`src/bot.js` やそこから読み込むJavaScriptを保存するたびにBotが自動で再起動します。`.env` を変えたときは手動で起動し直してください。
 
+## サーバーでGoogle Cloud Secret Managerを使う
+
+systemdが動くLinuxサーバーで、Botを実行するユーザーから起動します。起動・停止には `sudo` が必要です。Bot実行ユーザーの `gcloud` に、2件のシークレットそれぞれの `roles/secretmanager.secretAccessor` を付与してください。[アクセス権の設定](https://docs.cloud.google.com/secret-manager/docs/manage-access-to-secrets)
+
+既存のBotが動いている場合は、切り替える前に現在の方法で停止してください。サーバーのプロジェクトフォルダで実行します。
+
+```bash
+./scripts/with-secrets.sh start
+./scripts/with-secrets.sh status
+./scripts/with-secrets.sh logs
+./scripts/with-secrets.sh stop
+```
+
+既定のGoogle Cloudプロジェクトは `project-9e710004-bb5d-4e33-b76` です。別のプロジェクトを使う場合は `start PROJECT_ID` と指定できます。
+
+起動したBotはSSHやコンソールを閉じても稼働します。Botの異常終了やシークレット取得の失敗時はsystemdが15秒後に再試行します。明示的に停止するには `stop` を使います。インスタンスを再起動した場合は `start` を実行してください。[systemd-runのドキュメント](https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html)
+
+起動のたびに `argus-discord-token` と `argus-prod-app-key` の `latest` を取得し、`DISCORD_TOKEN` と `GEMINI_API_KEY` としてBotに渡します。同名の `.env` 設定より優先されます。最新版に切り替えるには `stop` の後に `start` を実行します。
+
 設計資料は [要件定義](docs/requirements.md)、[基本設計](docs/basic-design.md)、[詳細設計](docs/detailed-design.md) にあります。

@@ -11,7 +11,8 @@ usage() {
 
 read_secret() {
   secret_id=$1
-  if ! value=$(gcloud secrets versions access latest --project="$project_id" --secret="$secret_id" --quiet); then
+  if ! value=$(CLOUDSDK_CONFIG="$sdk_config" gcloud secrets versions access latest \
+      --project="$project_id" --secret="$secret_id" --quiet); then
     printf 'Secret Manager の %s を取得できませんでした。\n' "$secret_id" >&2
     return 1
   fi
@@ -42,8 +43,12 @@ case "${1:-}" in
   run)
     [ "$#" -eq 2 ] && [ -n "$2" ] || usage
     project_id=$2
+    sdk_config=$(mktemp -d)
+    trap 'rm -rf -- "$sdk_config"' 0
     DISCORD_TOKEN=$(read_secret argus-discord-token)
     GEMINI_API_KEY=$(read_secret argus-prod-app-key)
+    rm -rf -- "$sdk_config"
+    trap - 0
     export DISCORD_TOKEN GEMINI_API_KEY
     exec node --env-file-if-exists=.env src/bot.js
     ;;

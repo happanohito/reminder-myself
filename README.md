@@ -35,7 +35,7 @@ test -f .env || cp .env.example .env
 
 ## サーバーでGoogle Cloud Secret Managerを使う
 
-systemdが動くLinuxサーバーで、Botを実行するユーザーから起動します。起動・停止には `sudo` が必要です。Bot実行ユーザーの `gcloud` に、2件のシークレットそれぞれの `roles/secretmanager.secretAccessor` を付与してください。[アクセス権の設定](https://docs.cloud.google.com/secret-manager/docs/manage-access-to-secrets)
+systemdが動くCompute Engine VMで、Botを実行するユーザーから起動します。起動・停止には `sudo` が必要です。VMに `cloud-platform` スコープを設定し、割り当てたサービスアカウントに2件のシークレットそれぞれの `roles/secretmanager.secretAccessor` を付与してください。[アクセス権の設定](https://docs.cloud.google.com/secret-manager/docs/access-secret-version)
 
 既存のBotが動いている場合は、切り替える前に現在の方法で停止してください。サーバーのプロジェクトフォルダで実行します。
 
@@ -51,5 +51,7 @@ systemdが動くLinuxサーバーで、Botを実行するユーザーから起�
 起動したBotはSSHやコンソールを閉じても稼働します。Botの異常終了やシークレット取得の失敗時はsystemdが15秒後に再試行します。明示的に停止するには `stop` を使います。インスタンスを再起動した場合は `start` を実行してください。[systemd-runのドキュメント](https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html)
 
 起動のたびに `argus-discord-token` と `argus-prod-app-key` の `latest` を取得し、`DISCORD_TOKEN` と `GEMINI_API_KEY` としてBotに渡します。同名の `.env` 設定より優先されます。最新版に切り替えるには `stop` の後に `start` を実行します。
+
+`gcloud` は取得のたびに一時設定を使い、VMのサービスアカウントで認証します。一時設定は取得後に削除されます。
 
 設計資料は [要件定義](docs/requirements.md)、[基本設計](docs/basic-design.md)、[詳細設計](docs/detailed-design.md) にあります。
